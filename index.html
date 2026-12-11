@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حضور و غیاب کلاس سوم</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Vazirmatn,sans-serif;background:linear-gradient(135deg,#ffe29f,#ffa99f,#a1c4fd,#c2ffd8);min-height:100vh;padding:16px}
+.card{max-width:520px;margin:20px auto;background:#fff;border-radius:28px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.2);border:6px solid #ffd93d;text-align:center}
+h1{margin:0 0 8px;color:#ff6b6b;font-size:28px}
+.date{background:#6bcB77;color:#fff;border-radius:16px;padding:8px;margin:10px 0 18px;font-size:18px}
+button{font-family:inherit;font-size:20px;border:none;border-radius:20px;padding:14px 20px;margin:8px 0;width:100%;color:#fff;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.b1{background:#4d96ff}.b2{background:#ff6b6b}.b3{background:#9b5de5}.b4{background:#f9a826}.b5{background:#2ec4b6}
+input{font-family:inherit;font-size:20px;width:100%;padding:14px;border:4px solid #4d96ff;border-radius:18px;text-align:center;margin:8px 0}
+.msg{font-size:20px;margin-top:12px;padding:12px;border-radius:16px}
+.ok{background:#d8ffd8;color:#1b7a1b}.bad{background:#ffdede;color:#b3261e}
+.hide{display:none}
+ul{list-style:none;padding:0;text-align:right}
+li{background:#fff3b0;margin:6px 0;padding:10px 14px;border-radius:14px;font-size:18px}
+li.absent{background:#ffd6d6}
+.back{background:#888}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>⭐ حضور و غیاب ⭐</h1>
+<div class="date" id="today"></div>
+
+<div id="home">
+<button class="b1" onclick="show('student')">🎒 ثبت حضور دانش‌آموز</button>
+<button class="b2" onclick="show('login')">👩‍🏫 ورود معلم</button>
+</div>
+
+<div id="student" class="hide">
+<h2>🌈 اسمت رو بنویس</h2>
+<input id="nameIn" placeholder="نام و نام خانوادگی">
+<button class="b5" onclick="markPresent()">✅ من حاضرم!</button>
+<div id="smsg"></div>
+<button class="back" onclick="show('home')">🏠 برگشت</button>
+</div>
+
+<div id="login" class="hide">
+<h2>🔑 رمز معلم</h2>
+<input id="pw" type="password" placeholder="رمز">
+<button class="b3" onclick="teacherLogin()">ورود</button>
+<div id="lmsg"></div>
+<button class="back" onclick="show('home')">🏠 برگشت</button>
+</div>
+
+<div id="teacher" class="hide">
+<h2>👩‍🏫 بخش معلم</h2>
+<input id="dateIn" type="date">
+<button class="b1" onclick="loadDay()">📅 نمایش این روز</button>
+<div id="report"></div>
+<button class="back" onclick="show('home')">🏠 خروج</button>
+</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyC-Li83diY3wGDDIYnwUXS4lQZvMy9s8eA",
+  authDomain: "school-4f71b.firebaseapp.com",
+  projectId: "school-4f71b",
+  storageBucket: "school-4f71b.firebasestorage.app",
+  messagingSenderId: "373171952887",
+  appId: "1:373171952887:web:e0272b47fd2bed96e787f2"
+};
+const PASSWORD = "ARYAN1384";
+const STUDENTS = [
+"محمدرضا آقایی","مهرسام احمدی","محمد بهراد اختیاری","امیر مهدی اقتصادی","ماهان اکبری","رضا الیاسی","حسام الیاسی","علی‌اصغر امینی‌نیا","محمد مبین بادلو","محمدطاها باقری","ماهان براتی","محمد حسین بهادری","پرهام بهزادیان","ایلیا جهانی","امیرحسام چگینی","طاها حسنخانی","محمدحسین خزایی","محمدرضا رضایی","آرمین سالاروند","محمدکیان سیاهوشی","آریا صادق‌زاده","امیرعلی صدری","کسری طائی","امیرعباس عبدالمالکی","امیر علی علیجانی","علی‌اصغر فتوحی","محمدمهدی قربانی","مبین قره گزلو","محمد حسن لطفی","محمدحسین لطفی","امیرعباس محمودخانی","بنیامین مرادی","امیرعلی مغانلو","نویان نوری","کیان نوری","مصطفی یاوری"
+];
+
+const useCloud = !!firebaseConfig.projectId;
+let db = null;
+if (useCloud) { firebase.initializeApp(firebaseConfig); db = firebase.firestore(); }
+
+function norm(s){
+  return s.replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f\u200e]/g,'').replace(/\s+/g,'').replace(/[\u064B-\u065F]/g,'').toLowerCase();
+}
+function isoToday(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function fa(iso){
+  return new Date(iso+'T12:00:00').toLocaleDateString('fa-IR-u-ca-persian',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+}
+function show(id){
+  ['home','student','login','teacher'].forEach(x=>document.getElementById(x).classList.add('hide'));
+  document.getElementById(id).classList.remove('hide');
+  document.getElementById('smsg').innerHTML='';
+  document.getElementById('lmsg').innerHTML='';
+}
+document.getElementById('today').textContent='امروز: '+fa(isoToday());
+
+async function savePresent(date,name){
+  if(useCloud){
+    await db.collection('attendance').doc(date+'_'+norm(name)).set({date:date,name:name,time:Date.now()});
+  } else {
+    const k='att_'+date; const a=JSON.parse(localStorage.getItem(k)||'[]');
+    if(!a.includes(name)) a.push(name); localStorage.setItem(k,JSON.stringify(a));
+  }
+}
+async function getPresent(date){
+  if(useCloud){
+    const snap=await db.collection('attendance').where('date','==',date).get();
+    return snap.docs.map(d=>d.data().name);
+  }
+  return JSON.parse(localStorage.getItem('att_'+date)||'[]');
+}
+
+async function markPresent(){
+  const v=document.getElementById('nameIn').value;
+  const box=document.getElementById('smsg');
+  if(!v.trim()){box.innerHTML='<div class="msg bad">اول اسمت رو بنویس 😊</div>';return;}
+  const found=STUDENTS.find(s=>norm(s)===norm(v));
+  if(!found){box.innerHTML='<div class="msg bad">این اسم توی لیست نیست 🤔 دوباره امتحان کن</div>';return;}
+  try{
+    await savePresent(isoToday(),found);
+    box.innerHTML='<div class="msg ok">🎉 آفرین '+found+'! حضورت ثبت شد</div>';
+    document.getElementById('nameIn').value='';
+  }catch(e){box.innerHTML='<div class="msg bad">مشکلی پیش اومد، دوباره امتحان کن</div>';}
+}
+
+function teacherLogin(){
+  const p=document.getElementById('pw').value.trim().toUpperCase();
+  if(p===PASSWORD.toUpperCase()){
+    document.getElementById('pw').value='';
+    document.getElementById('dateIn').value=isoToday();
+    show('teacher'); loadDay();
+  } else {
+    document.getElementById('lmsg').innerHTML='<div class="msg bad">رمز اشتباهه ❌</div>';
+  }
+}
+
+async function loadDay(){
+  const date=document.getElementById('dateIn').value||isoToday();
+  const present=await getPresent(date);
+  const pset=new Set(present.map(norm));
+  const here=STUDENTS.filter(s=>pset.has(norm(s)));
+  const gone=STUDENTS.filter(s=>!pset.has(norm(s)));
+  let h='<div class="date">'+fa(date)+'</div>';
+  h+='<h3>✅ حاضرها ('+here.length+' نفر)</h3><ul>'+here.map(s=>'<li>'+s+'</li>').join('')+'</ul>';
+  h+='<h3>😴 غایب‌ها ('+gone.length+' نفر)</h3><ul>'+gone.map(s=>'<li class="absent">'+s+'</li>').join('')+'</ul>';
+  document.getElementById('report').innerHTML=h;
+}
+</script>
+</body>
+</html>
